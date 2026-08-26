@@ -9,20 +9,27 @@ CloudOps Incident Commander is a hackathon prototype for an autonomous incident-
 - Core idea: background multi-agent workflow for cloud incident response
 - Google stack target: Gemini 3.5, Agent Development Kit, Cloud Run, Cloud Logging, Pub/Sub, BigQuery
 
-## Live Demo
-
-Hosted demo:
-
-```text
-https://cloudops-incident-commander.psk5412.chatgpt.site
-```
-
 ## What the Demo Shows
 
 1. Select a simulated cloud incident scenario.
 2. Run specialist agents step by step.
 3. Review the evidence ledger and incident hypothesis.
-4. Approve a simulated rollback only after the governance agent blocks automatic remediation.
+4. Review service owner, SLO target, business impact, risk score, and timeline.
+5. Approve a simulated rollback only after the governance agent blocks automatic remediation.
+
+## Why It Is Agentic
+
+The prototype is designed around an incident-response workflow that normally
+requires multiple humans and several tools. Each agent owns one job:
+
+- Watchtower detects abnormal SLO and deploy signals.
+- Logsmith gathers logs, traces, release metadata, and blast radius.
+- Rootline compares hypotheses and selects the likely root cause.
+- Safeguard applies safety policy and blocks risky action until approval.
+- Comms drafts stakeholder updates and postmortem notes.
+
+The important product choice is the approval gate: the agents reduce manual
+triage work, but they do not execute high-risk production changes silently.
 
 ## Reproducible Testing
 
@@ -88,6 +95,13 @@ Target architecture:
 - Cloud Logging and traces provide incident evidence.
 - BigQuery stores incident memory and postmortem history.
 - A governance gate prevents risky production actions without human approval.
+
+Safety controls:
+
+- No automatic rollback when customer impact is high.
+- Require approval for data replay, traffic shift, or schema rollback.
+- Log every agent decision with evidence and confidence.
+- Send customer-facing communication only after reviewer approval.
 
 ## Submission Status
 

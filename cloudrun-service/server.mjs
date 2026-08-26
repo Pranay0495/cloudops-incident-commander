@@ -6,23 +6,50 @@ const scenarios = {
   checkout: {
     service: 'checkout-api',
     severity: 'SEV-2',
+    owner: 'Payments SRE',
+    slo: '99.9% checkout success',
     signal: 'P95 latency 2.8s, 5xx rate 8.7%',
     hypothesis: 'retry-policy=v2 doubled payment-service calls under load',
     rollback: 'route 100% traffic back to checkout-api:v41',
+    riskScore: 86,
+    recoveryPlan: [
+      'Freeze new checkout deployments',
+      'Shift traffic from v42 to v41',
+      'Watch 5xx rate and checkout completion for 15 minutes',
+      'Open post-incident review with retry-policy owner',
+    ],
   },
   search: {
     service: 'catalog-search',
     severity: 'SEV-3',
+    owner: 'Search Platform',
+    slo: 'P95 search under 700 ms',
     signal: 'query timeout rate 11.4%, CPU saturation 92%',
     hypothesis: 'index compaction collided with a high-traffic promotion window',
     rollback: 'pause compaction job and scale search workers to 12 replicas',
+    riskScore: 71,
+    recoveryPlan: [
+      'Pause index compaction until traffic normalizes',
+      'Scale search workers to 12 replicas',
+      'Keep cache warm during scale-out',
+      'Resume compaction under a low-traffic maintenance window',
+    ],
   },
   billing: {
     service: 'billing-worker',
     severity: 'SEV-1',
+    owner: 'Revenue Operations',
+    slo: 'Invoice queue age under 10 min',
     signal: 'queue age 37 min, dead-letter messages 1,842',
     hypothesis: 'schema migration created incompatible invoice payloads',
     rollback: 'disable migration flag and replay clean messages from checkpoint',
+    riskScore: 94,
+    recoveryPlan: [
+      'Disable invoice schema migration flag',
+      'Snapshot dead-letter queue before replay',
+      'Replay clean messages from the last known checkpoint',
+      'Escalate affected enterprise accounts to support',
+    ],
   },
 };
 
@@ -100,6 +127,11 @@ async function route(req, res) {
       incident: scenario,
       agents: ['Watchtower', 'Logsmith', 'Rootline', 'Safeguard', 'Comms'],
       governance: 'requires-human-approval',
+      safetyPolicies: [
+        'No automatic rollback when customer impact is high',
+        'Require approval for data replay, traffic shift, or schema rollback',
+        'Log every agent decision with evidence and confidence',
+      ],
       reasoning,
     });
   }

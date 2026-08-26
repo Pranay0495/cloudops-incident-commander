@@ -57,9 +57,29 @@ Production build:
 npm run build
 ```
 
+Backend API check:
+
+```bash
+cd cloudrun-service
+npm install
+npm run check
+npm start
+```
+
+Open:
+
+```text
+http://localhost:8080/health
+```
+
 ## Architecture
 
-The prototype is a front-end demonstration of the final target architecture:
+The repo has two parts:
+
+- The root app is the interactive incident-command UI used for the hosted demo.
+- `cloudrun-service/` is the Google Cloud Run-ready incident API with Pub/Sub-style intake and optional Gemini reasoning.
+
+Target architecture:
 
 - Pub/Sub receives incident events.
 - Cloud Run hosts the orchestrator and agent services.
@@ -71,4 +91,10 @@ The prototype is a front-end demonstration of the final target architecture:
 
 ## Submission Status
 
-This repo is a working demo shell. Before final submission, connect live or recorded Google Cloud evidence, add Gemini-backed reasoning calls, upload screenshots, and record the demo video.
+The interactive demo is published at:
+
+```text
+https://cloudops-incident-commander.psk5412.chatgpt.site
+```
+
+Cloud Run deployment still needs a machine with Google Cloud CLI installed and a signed-in Google Cloud project. For the final hackathon video, show the Cloud Run service URL, Cloud Run dashboard/revision evidence, and one `/pubsub` response before submitting.

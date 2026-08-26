@@ -5,6 +5,8 @@ import { useMemo, useState } from 'react';
 type Scenario = {
   id: string;
   service: string;
+  title: string;
+  meaning: string;
   signal: string;
   severity: string;
   hypothesis: string;
@@ -16,6 +18,8 @@ const scenarios: Scenario[] = [
   {
     id: 'checkout',
     service: 'checkout-api',
+    title: 'Checkout is failing',
+    meaning: 'Customers are trying to pay, but checkout is slow and some payments fail.',
     signal: 'P95 latency 2.8s, 5xx rate 8.7%',
     severity: 'SEV-2',
     hypothesis: 'retry-policy=v2 doubled payment-service calls under load',
@@ -25,6 +29,8 @@ const scenarios: Scenario[] = [
   {
     id: 'search',
     service: 'catalog-search',
+    title: 'Product search is slow',
+    meaning: 'Customers can search products, but results are delayed during traffic.',
     signal: 'query timeout rate 11.4%, CPU saturation 92%',
     severity: 'SEV-3',
     hypothesis: 'index compaction collided with a high-traffic promotion window',
@@ -34,6 +40,8 @@ const scenarios: Scenario[] = [
   {
     id: 'billing',
     service: 'billing-worker',
+    title: 'Invoices are stuck',
+    meaning: 'The billing queue is growing, so enterprise invoices are delayed.',
     signal: 'queue age 37 min, dead-letter messages 1,842',
     severity: 'SEV-1',
     hypothesis: 'schema migration created incompatible invoice payloads',
@@ -79,6 +87,13 @@ const integrations = [
   'BigQuery incident memory',
 ];
 
+const demoFlow = [
+  'Choose an incident. This simulates a cloud service problem.',
+  'Run the agents. Each agent performs one part of incident response.',
+  'Read the evidence. The system shows why it reached the diagnosis.',
+  'Approve the fix. Risky recovery is blocked until a human approves it.',
+];
+
 export default function Home() {
   const [scenarioId, setScenarioId] = useState(scenarios[0].id);
   const [stepCount, setStepCount] = useState(3);
@@ -109,6 +124,38 @@ export default function Home() {
               Interactive demo
             </div>
           </nav>
+
+          <section className="rounded-lg border border-blue-100 bg-blue-50 p-5">
+            <div className="grid gap-5 lg:grid-cols-[0.95fr_1.05fr]">
+              <div>
+                <p className="text-sm font-semibold text-blue-700">
+                  Simple explanation for judges
+                </p>
+                <h2 className="mt-2 text-2xl font-semibold tracking-normal text-slate-950">
+                  This is a simulated AI incident-response command center.
+                </h2>
+                <p className="mt-3 text-sm leading-6 text-slate-700">
+                  It shows how multiple AI agents can detect a cloud outage,
+                  collect evidence, find the likely root cause, suggest a safe
+                  recovery plan, and wait for human approval before any risky
+                  production action.
+                </p>
+              </div>
+              <div className="grid gap-2">
+                {demoFlow.map((item, index) => (
+                  <div
+                    className="flex gap-3 rounded-md border border-blue-100 bg-white px-4 py-3 text-sm text-slate-700"
+                    key={item}
+                  >
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-blue-700 text-xs font-semibold text-white">
+                      {index + 1}
+                    </span>
+                    <span>{item}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
 
           <div className="grid gap-5 lg:grid-cols-[1.12fr_0.88fr]">
             <div className="rounded-lg border border-slate-200 bg-slate-950 p-5 text-white shadow-sm">
@@ -158,9 +205,18 @@ export default function Home() {
                     }}
                     type="button"
                   >
-                    {item.service}
+                    <span className="block">{item.service}</span>
+                    <span className="mt-1 block text-xs font-normal text-slate-500">
+                      {item.title}
+                    </span>
                   </button>
                 ))}
+              </div>
+              <div className="mt-4 rounded-md bg-slate-50 p-4 text-sm leading-6 text-slate-600">
+                <span className="font-semibold text-slate-800">
+                  Selected incident:
+                </span>{' '}
+                {scenario.meaning}
               </div>
             </aside>
           </div>
@@ -181,6 +237,11 @@ export default function Home() {
               Run next agent
             </button>
           </div>
+          <p className="mt-3 text-sm leading-6 text-slate-600">
+            These are specialist AI agents. They work like a small response
+            team: one watches metrics, one gathers evidence, one diagnoses, one
+            checks safety, and one drafts communication.
+          </p>
           <div className="mt-5 grid gap-3">
             {visibleSteps.map((step, index) => (
               <article
@@ -209,6 +270,10 @@ export default function Home() {
             <h2 className="text-xl font-semibold tracking-normal">
               Evidence Ledger
             </h2>
+            <p className="mt-3 text-sm leading-6 text-slate-600">
+              This table explains what the agents found and why they believe
+              the selected root cause is likely.
+            </p>
             <div className="mt-5 overflow-hidden rounded-md border border-slate-200">
               <table className="w-full border-collapse text-left text-sm">
                 <thead className="bg-slate-100 text-slate-600">
@@ -234,6 +299,10 @@ export default function Home() {
                   Approval-Gated Remediation
                 </h2>
                 <p className="mt-2 text-sm leading-6 text-slate-600">
+                  The system recommends a fix, but it does not execute the
+                  risky action automatically.
+                </p>
+                <p className="mt-2 text-sm leading-6 text-slate-700">
                   Proposed action: {scenario.rollback}
                 </p>
               </div>
@@ -263,6 +332,12 @@ export default function Home() {
           <h2 className="text-xl font-semibold tracking-normal">
             Google-Aligned Architecture
           </h2>
+          <p className="mt-3 text-sm leading-6 text-slate-600">
+            In a real deployment, Pub/Sub would trigger the workflow, Cloud Run
+            would host the backend agents, Gemini would help with reasoning,
+            and Cloud Logging or BigQuery would provide evidence and incident
+            memory.
+          </p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {integrations.map((item) => (
               <div

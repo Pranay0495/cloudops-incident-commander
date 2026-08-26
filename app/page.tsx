@@ -12,6 +12,9 @@ type Scenario = {
   hypothesis: string;
   rollback: string;
   customerImpact: string;
+  businessImpact: string;
+  evidence: string[];
+  timeline: string[];
 };
 
 const scenarios: Scenario[] = [
@@ -25,6 +28,18 @@ const scenarios: Scenario[] = [
     hypothesis: 'retry-policy=v2 doubled payment-service calls under load',
     rollback: 'route 100% traffic back to checkout-api:v41',
     customerImpact: 'Cart completion dropped for 18% of active sessions',
+    businessImpact: '$18.4k estimated revenue at risk in the first hour',
+    evidence: [
+      'Deploy v42 started 11 minutes before the error spike',
+      'Payment-service calls per checkout request increased from 1.1 to 2.7',
+      'No database saturation; latency is concentrated in downstream payment calls',
+    ],
+    timeline: [
+      '10:02 deploy detected',
+      '10:08 5xx rate crosses alert threshold',
+      '10:10 agents gather logs and traces',
+      '10:13 rollback plan prepared for approval',
+    ],
   },
   {
     id: 'search',
@@ -36,6 +51,18 @@ const scenarios: Scenario[] = [
     hypothesis: 'index compaction collided with a high-traffic promotion window',
     rollback: 'pause compaction job and scale search workers to 12 replicas',
     customerImpact: 'Search results delayed for regional storefront traffic',
+    businessImpact: 'Promotion conversion is down 9.6% while search timeouts continue',
+    evidence: [
+      'Index compaction started during promotion traffic',
+      'CPU stays above 90% on search workers',
+      'Cache hit rate is normal, so the issue is compute contention',
+    ],
+    timeline: [
+      '14:26 promotion traffic begins',
+      '14:31 compaction job starts',
+      '14:36 search timeouts increase',
+      '14:39 scale-and-pause plan prepared',
+    ],
   },
   {
     id: 'billing',
@@ -47,6 +74,18 @@ const scenarios: Scenario[] = [
     hypothesis: 'schema migration created incompatible invoice payloads',
     rollback: 'disable migration flag and replay clean messages from checkpoint',
     customerImpact: 'Invoices delayed for enterprise accounts',
+    businessImpact: '1,842 invoices delayed; enterprise SLA breach risk is high',
+    evidence: [
+      'Dead-letter messages share the same new invoice schema field',
+      'Queue age is increasing even though workers are healthy',
+      'Last known clean checkpoint exists before the migration flag rollout',
+    ],
+    timeline: [
+      '18:44 migration flag enabled',
+      '18:51 dead-letter queue starts growing',
+      '19:03 invoice queue age reaches 37 minutes',
+      '19:07 replay plan prepared for approval',
+    ],
   },
 ];
 
@@ -54,27 +93,27 @@ const agentSteps = [
   {
     agent: 'Watchtower',
     role: 'Monitoring agent',
-    output: 'Detected abnormal service health from metrics and deploy events.',
+    output: 'Detects abnormal service health from metrics, SLO burn, and deploy events.',
   },
   {
     agent: 'Logsmith',
     role: 'Evidence agent',
-    output: 'Collected log excerpts, traces, release metadata, and blast radius.',
+    output: 'Collects log excerpts, traces, release metadata, and blast radius.',
   },
   {
     agent: 'Rootline',
     role: 'Diagnosis agent',
-    output: 'Compared hypotheses and selected the most likely root cause.',
+    output: 'Compares competing hypotheses and selects the most likely root cause.',
   },
   {
     agent: 'Safeguard',
     role: 'Governance agent',
-    output: 'Prepared remediation but blocked production change for approval.',
+    output: 'Checks risk, prepares remediation, and blocks production change until approval.',
   },
   {
     agent: 'Comms',
     role: 'Communication agent',
-    output: 'Drafted support update and postmortem timeline for review.',
+    output: 'Drafts support updates, incident timeline, and postmortem notes.',
   },
 ];
 
@@ -92,6 +131,50 @@ const demoFlow = [
   'Run the agents. Each agent performs one part of incident response.',
   'Read the evidence. The system shows why it reached the diagnosis.',
   'Approve the fix. Risky recovery is blocked until a human approves it.',
+];
+
+const judgeCriteria = [
+  {
+    title: 'Operational utility',
+    score: '40%',
+    detail:
+      'The agent removes real SRE busywork: alert triage, evidence gathering, diagnosis, recovery planning, and communication.',
+  },
+  {
+    title: 'Architecture discipline',
+    score: '30%',
+    detail:
+      'The design separates triggers, agent orchestration, evidence memory, safety approval, and deployment into clear cloud components.',
+  },
+  {
+    title: 'Demo readiness',
+    score: '30%',
+    detail:
+      'The demo is interactive, reproducible from GitHub, and structured so the video can show both product value and cloud proof.',
+  },
+];
+
+const proofChecklist = [
+  {
+    item: 'Interactive incident demo',
+    status: 'Ready',
+    detail: 'Hosted app shows scenario selection, agent workflow, evidence, and approval gate.',
+  },
+  {
+    item: 'Public source repository',
+    status: 'Ready',
+    detail: 'GitHub repo includes frontend, Cloud Run service, README, and architecture notes.',
+  },
+  {
+    item: 'Cloud Run backend proof',
+    status: 'Pending',
+    detail: 'Deploy cloudrun-service to Google Cloud Run and show the service URL in the video.',
+  },
+  {
+    item: 'Demo video',
+    status: 'Pending',
+    detail: 'Record website flow plus Cloud Run console/proof before final Devpost submit.',
+  },
 ];
 
 export default function Home() {
@@ -125,29 +208,31 @@ export default function Home() {
             </div>
           </nav>
 
-          <section className="rounded-lg border border-blue-100 bg-blue-50 p-5">
+          <section className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5">
             <div className="grid gap-5 lg:grid-cols-[0.95fr_1.05fr]">
               <div>
-                <p className="text-sm font-semibold text-blue-700">
-                  Simple explanation for judges
+                <p className="text-sm font-semibold uppercase tracking-normal text-slate-500">
+                  Demo guide note
                 </p>
                 <h2 className="mt-2 text-2xl font-semibold tracking-normal text-slate-950">
-                  This is a simulated AI incident-response command center.
+                  These notes explain the prototype; they are not production
+                  incident data.
                 </h2>
                 <p className="mt-3 text-sm leading-6 text-slate-700">
-                  It shows how multiple AI agents can detect a cloud outage,
-                  collect evidence, find the likely root cause, suggest a safe
-                  recovery plan, and wait for human approval before any risky
-                  production action.
+                  This page is a hackathon simulation. The guide notes are
+                  included so judges can quickly understand what each part of
+                  the demo represents: incident detection, evidence collection,
+                  root-cause analysis, safe recovery planning, and human
+                  approval.
                 </p>
               </div>
               <div className="grid gap-2">
                 {demoFlow.map((item, index) => (
                   <div
-                    className="flex gap-3 rounded-md border border-blue-100 bg-white px-4 py-3 text-sm text-slate-700"
+                    className="flex gap-3 rounded-md border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700"
                     key={item}
                   >
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-blue-700 text-xs font-semibold text-white">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-slate-800 text-xs font-semibold text-white">
                       {index + 1}
                     </span>
                     <span>{item}</span>
@@ -182,6 +267,14 @@ export default function Home() {
                 <Metric label="Current signal" value={scenario.signal} />
                 <Metric label="Agent confidence" value={`${confidence}%`} />
                 <Metric label="Risky actions" value={approved ? '1 approved' : '0 auto'} />
+              </div>
+              <div className="mt-4 rounded-md border border-white/10 bg-white/5 p-3">
+                <p className="text-xs font-medium text-slate-400">
+                  Business impact
+                </p>
+                <p className="mt-1 text-sm leading-6 text-slate-200">
+                  {scenario.businessImpact}
+                </p>
               </div>
             </div>
 
@@ -286,6 +379,13 @@ export default function Home() {
                   <Row source="Cloud Logging" finding={scenario.signal} />
                   <Row source="Deploy event" finding={scenario.hypothesis} />
                   <Row source="Blast radius" finding={scenario.customerImpact} />
+                  {scenario.evidence.map((finding, index) => (
+                    <Row
+                      finding={finding}
+                      key={finding}
+                      source={`Evidence ${index + 1}`}
+                    />
+                  ))}
                   <Row source="Agent consensus" finding="remediate only after explicit approval" />
                 </tbody>
               </table>
@@ -327,6 +427,56 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="mx-auto grid max-w-7xl gap-5 px-5 pb-6 sm:px-8 lg:grid-cols-[1fr_1fr] lg:px-10">
+        <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-xl font-semibold tracking-normal">
+            Incident Timeline
+          </h2>
+          <p className="mt-3 text-sm leading-6 text-slate-600">
+            The agent workflow keeps a timeline so responders can explain what
+            happened and what action was approved.
+          </p>
+          <div className="mt-5 grid gap-3">
+            {scenario.timeline.map((item) => (
+              <div
+                className="rounded-md border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-700"
+                key={item}
+              >
+                {item}
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-xl font-semibold tracking-normal">
+            Judge Scoring Fit
+          </h2>
+          <p className="mt-3 text-sm leading-6 text-slate-600">
+            This section maps the prototype to the hackathon scoring lens, so
+            the value is visible during the demo.
+          </p>
+          <div className="mt-5 grid gap-3">
+            {judgeCriteria.map((item) => (
+              <article
+                className="rounded-md border border-slate-200 bg-slate-50 p-4"
+                key={item.title}
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <h3 className="font-semibold">{item.title}</h3>
+                  <span className="rounded bg-slate-900 px-2 py-1 text-xs font-semibold text-white">
+                    {item.score}
+                  </span>
+                </div>
+                <p className="mt-2 text-sm leading-6 text-slate-600">
+                  {item.detail}
+                </p>
+              </article>
+            ))}
+          </div>
+        </section>
+      </section>
+
       <section className="mx-auto max-w-7xl px-5 pb-8 sm:px-8 lg:px-10">
         <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-xl font-semibold tracking-normal">
@@ -349,6 +499,59 @@ export default function Home() {
             ))}
           </div>
         </div>
+      </section>
+
+      <section className="mx-auto grid max-w-7xl gap-5 px-5 pb-8 sm:px-8 lg:grid-cols-[1fr_1fr] lg:px-10">
+        <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-xl font-semibold tracking-normal">
+            Submission Readiness
+          </h2>
+          <p className="mt-3 text-sm leading-6 text-slate-600">
+            This is an honest status checklist for the final Devpost
+            submission.
+          </p>
+          <div className="mt-5 grid gap-3">
+            {proofChecklist.map((item) => (
+              <article
+                className="rounded-md border border-slate-200 bg-slate-50 p-4"
+                key={item.item}
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <h3 className="font-semibold">{item.item}</h3>
+                  <span
+                    className={`rounded px-2 py-1 text-xs font-semibold ${
+                      item.status === 'Ready'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-amber-100 text-amber-900'
+                    }`}
+                  >
+                    {item.status}
+                  </span>
+                </div>
+                <p className="mt-2 text-sm leading-6 text-slate-600">
+                  {item.detail}
+                </p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5">
+          <p className="text-sm font-semibold uppercase tracking-normal text-slate-500">
+            Video narration guide
+          </p>
+          <h2 className="mt-2 text-xl font-semibold tracking-normal">
+            Use this wording while recording.
+          </h2>
+          <p className="mt-3 text-sm leading-6 text-slate-700">
+            CloudOps Incident Commander is a multi-agent incident response
+            prototype. It simulates a cloud service outage, assigns specialist
+            agents to detect the issue, collect evidence, diagnose root cause,
+            prepare a recovery plan, and wait for human approval before any
+            risky production action. The goal is to reduce manual SRE triage
+            time while keeping safety and accountability in the loop.
+          </p>
+        </section>
       </section>
     </main>
   );

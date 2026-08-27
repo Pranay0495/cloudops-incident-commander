@@ -7,14 +7,18 @@ type Scenario = {
   service: string;
   title: string;
   meaning: string;
+  owner: string;
+  slo: string;
   signal: string;
   severity: string;
   hypothesis: string;
   rollback: string;
   customerImpact: string;
   businessImpact: string;
+  riskScore: number;
   evidence: string[];
   timeline: string[];
+  recoveryPlan: string[];
 };
 
 const scenarios: Scenario[] = [
@@ -23,12 +27,15 @@ const scenarios: Scenario[] = [
     service: 'checkout-api',
     title: 'Checkout is failing',
     meaning: 'Customers are trying to pay, but checkout is slow and some payments fail.',
+    owner: 'Payments SRE',
+    slo: '99.9% checkout success',
     signal: 'P95 latency 2.8s, 5xx rate 8.7%',
     severity: 'SEV-2',
     hypothesis: 'retry-policy=v2 doubled payment-service calls under load',
     rollback: 'route 100% traffic back to checkout-api:v41',
     customerImpact: 'Cart completion dropped for 18% of active sessions',
     businessImpact: '$18.4k estimated revenue at risk in the first hour',
+    riskScore: 86,
     evidence: [
       'Deploy v42 started 11 minutes before the error spike',
       'Payment-service calls per checkout request increased from 1.1 to 2.7',
@@ -40,18 +47,27 @@ const scenarios: Scenario[] = [
       '10:10 agents gather logs and traces',
       '10:13 rollback plan prepared for approval',
     ],
+    recoveryPlan: [
+      'Freeze new checkout deployments',
+      'Shift traffic from v42 to v41',
+      'Watch 5xx rate and checkout completion for 15 minutes',
+      'Open post-incident review with retry-policy owner',
+    ],
   },
   {
     id: 'search',
     service: 'catalog-search',
     title: 'Product search is slow',
     meaning: 'Customers can search products, but results are delayed during traffic.',
+    owner: 'Search Platform',
+    slo: 'P95 search under 700 ms',
     signal: 'query timeout rate 11.4%, CPU saturation 92%',
     severity: 'SEV-3',
     hypothesis: 'index compaction collided with a high-traffic promotion window',
     rollback: 'pause compaction job and scale search workers to 12 replicas',
     customerImpact: 'Search results delayed for regional storefront traffic',
     businessImpact: 'Promotion conversion is down 9.6% while search timeouts continue',
+    riskScore: 71,
     evidence: [
       'Index compaction started during promotion traffic',
       'CPU stays above 90% on search workers',
@@ -63,18 +79,27 @@ const scenarios: Scenario[] = [
       '14:36 search timeouts increase',
       '14:39 scale-and-pause plan prepared',
     ],
+    recoveryPlan: [
+      'Pause index compaction until traffic normalizes',
+      'Scale search workers to 12 replicas',
+      'Keep cache warm during scale-out',
+      'Resume compaction under a low-traffic maintenance window',
+    ],
   },
   {
     id: 'billing',
     service: 'billing-worker',
     title: 'Invoices are stuck',
     meaning: 'The billing queue is growing, so enterprise invoices are delayed.',
+    owner: 'Revenue Operations',
+    slo: 'Invoice queue age under 10 min',
     signal: 'queue age 37 min, dead-letter messages 1,842',
     severity: 'SEV-1',
     hypothesis: 'schema migration created incompatible invoice payloads',
     rollback: 'disable migration flag and replay clean messages from checkpoint',
     customerImpact: 'Invoices delayed for enterprise accounts',
     businessImpact: '1,842 invoices delayed; enterprise SLA breach risk is high',
+    riskScore: 94,
     evidence: [
       'Dead-letter messages share the same new invoice schema field',
       'Queue age is increasing even though workers are healthy',
@@ -85,6 +110,12 @@ const scenarios: Scenario[] = [
       '18:51 dead-letter queue starts growing',
       '19:03 invoice queue age reaches 37 minutes',
       '19:07 replay plan prepared for approval',
+    ],
+    recoveryPlan: [
+      'Disable invoice schema migration flag',
+      'Snapshot dead-letter queue before replay',
+      'Replay clean messages from the last known checkpoint',
+      'Escalate affected enterprise accounts to support',
     ],
   },
 ];
@@ -177,6 +208,22 @@ const proofChecklist = [
   },
 ];
 
+const safetyPolicies = [
+  'No automatic rollback when customer impact is high',
+  'Require approval for data replay, traffic shift, or schema rollback',
+  'Log every agent decision with evidence and confidence',
+  'Send customer-facing communication only after reviewer approval',
+];
+
+const architectureFlow = [
+  'Alert enters through Pub/Sub',
+  'Cloud Run orchestrator assigns specialist agents',
+  'Agents query logs, traces, deploy metadata, and incident memory',
+  'Gemini summarizes root cause and recovery options',
+  'Governance gate blocks risky action until approval',
+  'Postmortem memory improves the next incident response',
+];
+
 export default function Home() {
   const [scenarioId, setScenarioId] = useState(scenarios[0].id);
   const [stepCount, setStepCount] = useState(3);
@@ -267,6 +314,11 @@ export default function Home() {
                 <Metric label="Current signal" value={scenario.signal} />
                 <Metric label="Agent confidence" value={`${confidence}%`} />
                 <Metric label="Risky actions" value={approved ? '1 approved' : '0 auto'} />
+              </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <Metric label="Service owner" value={scenario.owner} />
+                <Metric label="SLO target" value={scenario.slo} />
+                <Metric label="Risk score" value={`${scenario.riskScore}/100`} />
               </div>
               <div className="mt-4 rounded-md border border-white/10 bg-white/5 p-3">
                 <p className="text-xs font-medium text-slate-400">
@@ -427,7 +479,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-7xl gap-5 px-5 pb-6 sm:px-8 lg:grid-cols-[1fr_1fr] lg:px-10">
+      <section className="mx-auto grid max-w-7xl gap-5 px-5 pb-6 sm:px-8 lg:grid-cols-[1fr_1fr_1fr] lg:px-10">
         <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-xl font-semibold tracking-normal">
             Incident Timeline
@@ -443,6 +495,28 @@ export default function Home() {
                 key={item}
               >
                 {item}
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-xl font-semibold tracking-normal">
+            Recovery Plan
+          </h2>
+          <p className="mt-3 text-sm leading-6 text-slate-600">
+            The agents produce an ordered plan, not just a vague suggestion.
+          </p>
+          <div className="mt-5 grid gap-3">
+            {scenario.recoveryPlan.map((item, index) => (
+              <div
+                className="flex gap-3 rounded-md border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700"
+                key={item}
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-blue-700 text-xs font-semibold text-white">
+                  {index + 1}
+                </span>
+                <span>{item}</span>
               </div>
             ))}
           </div>
@@ -498,6 +572,19 @@ export default function Home() {
               </div>
             ))}
           </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {architectureFlow.map((item, index) => (
+              <div
+                className="flex gap-3 rounded-md border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700"
+                key={item}
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-slate-900 text-xs font-semibold text-white">
+                  {index + 1}
+                </span>
+                <span>{item}</span>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -536,6 +623,28 @@ export default function Home() {
           </div>
         </section>
 
+        <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-xl font-semibold tracking-normal">
+            Safety Policies
+          </h2>
+          <p className="mt-3 text-sm leading-6 text-slate-600">
+            The strongest part of the concept is that agents can act quickly
+            while still respecting production safety.
+          </p>
+          <div className="mt-5 grid gap-3">
+            {safetyPolicies.map((item) => (
+              <div
+                className="rounded-md border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-700"
+                key={item}
+              >
+                {item}
+              </div>
+            ))}
+          </div>
+        </section>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-5 pb-8 sm:px-8 lg:px-10">
         <section className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5">
           <p className="text-sm font-semibold uppercase tracking-normal text-slate-500">
             Video narration guide
